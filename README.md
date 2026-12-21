@@ -38,15 +38,16 @@ Semua endpoint berada di bawah `/api`. Lakukan `POST /login`, lalu kirim `access
 ### Minggu 1 (14 Desember 2026 - 20 Desember 2026)
 
 - **Perancangan Sistem:** penyusunan ERD (5 entitas utama, ditambah tabel pendukung RefreshToken dan DetailPemesanan) dan Use Case Diagram dengan dua role, Pembeli dan Admin.
-- **Inisialisasi Proyek dan Basis Data:** pembuatan struktur folder (`config`, `controller`, `docs`, `middleware`, `models`, `routes`, `tests`), konfigurasi PostgreSQL dan Sequelize, serta tujuh model beserta relasinya.
+- **Inisialisasi Proyek dan Basis Data:** pembuatan struktur proyek, konfigurasi PostgreSQL dan Sequelize (development dan production), koneksi dan sinkronisasi database, serta tujuh model beserta relasinya.
+
+> Catatan: pengerjaan diunggah ke GitHub secara bertahap mulai 21 Desember 2026.
+
+### Minggu 2 (21 Desember 2026 - 27 Desember 2026) - sedang berjalan
+
 - **Autentikasi dan Otorisasi:** register, login, JWT access token, refresh token, dan logout dengan bcrypt, serta middleware verifikasi token dan pembatasan role.
 - **Fitur Utama:** CRUDS pengguna, konser, tiket, pemesanan, dan pembayaran, termasuk validasi input, penanganan error, dan pencegahan penghapusan data yang masih terkait.
 - **Dokumentasi:** Swagger UI dan `openapi.json` untuk seluruh endpoint.
-
-### Minggu 2 (21 Desember 2026 - 27 Desember 2026) - rencana
-
-- Pengujian menyeluruh seluruh endpoint lewat Swagger UI di lokal.
-- Pembuatan database Supabase, deployment ke Vercel, dan pengujian Swagger UI secara online.
+- **Rencana:** pengujian seluruh endpoint lewat Swagger UI di lokal, pembuatan database Supabase, deployment ke Vercel, dan pengujian Swagger UI secara online.
 
 ### Minggu 3 (28 Desember 2026 - 29 Desember 2026) - rencana
 
