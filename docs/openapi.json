@@ -1,0 +1,3452 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Sistem Pemesanan Tiket Konser",
+    "version": "1.0.0",
+    "description": "REST API pemesanan tiket konser.\n\n**Role:** `pembeli` (register mandiri) dan `admin`.\n\n**Cara memakai:** panggil `POST /register`, lalu `POST /login`. Salin nilai `accessToken` dari respons, klik tombol **Authorize**, tempel tokennya, lalu coba endpoint lain. Setiap respons berbentuk `{ message, data }`."
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Server aktif (localhost atau Vercel)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Authentication",
+      "description": "Registrasi, login, refresh token, dan logout."
+    },
+    {
+      "name": "Pengguna",
+      "description": "Pengelolaan pengguna (khusus Admin)."
+    },
+    {
+      "name": "Konser",
+      "description": "Lihat dan kelola konser."
+    },
+    {
+      "name": "Tiket",
+      "description": "Lihat dan kelola tiket serta stok."
+    },
+    {
+      "name": "Pemesanan",
+      "description": "Pemesanan tiket oleh Pembeli dan pengelolaannya."
+    },
+    {
+      "name": "Pembayaran",
+      "description": "Pembayaran pemesanan dan konfirmasinya oleh Admin."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Pesan": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Pesan dari server"
+          }
+        }
+      },
+      "Pengguna": {
+        "type": "object",
+        "properties": {
+          "id_pengguna": {
+            "type": "integer",
+            "example": 1
+          },
+          "nama_pengguna": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "budi@mail.com"
+          },
+          "no_hp": {
+            "type": "string",
+            "nullable": true,
+            "example": "081234567890"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "pembeli"
+            ],
+            "example": "pembeli"
+          }
+        }
+      },
+      "PenggunaLogin": {
+        "type": "object",
+        "properties": {
+          "id_pengguna": {
+            "type": "integer",
+            "example": 1
+          },
+          "nama_pengguna": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "budi@mail.com"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "pembeli"
+            ],
+            "example": "pembeli"
+          }
+        }
+      },
+      "PenggunaRingkas": {
+        "type": "object",
+        "properties": {
+          "id_pengguna": {
+            "type": "integer",
+            "example": 1
+          },
+          "nama_pengguna": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "budi@mail.com"
+          }
+        }
+      },
+      "Konser": {
+        "type": "object",
+        "properties": {
+          "id_konser": {
+            "type": "integer",
+            "example": 1
+          },
+          "nama_konser": {
+            "type": "string",
+            "example": "Festival Nusantara"
+          },
+          "tgl_konser": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-05-20T00:00:00.000Z"
+          },
+          "lokasi": {
+            "type": "string",
+            "example": "Jakarta"
+          }
+        }
+      },
+      "Tiket": {
+        "type": "object",
+        "properties": {
+          "id_tiket": {
+            "type": "integer",
+            "example": 1
+          },
+          "jenis_tiket": {
+            "type": "string",
+            "example": "VIP"
+          },
+          "harga": {
+            "type": "string",
+            "description": "Nilai desimal (PostgreSQL mengirimkannya sebagai teks).",
+            "example": "500000.00"
+          },
+          "stok": {
+            "type": "integer",
+            "example": 100
+          },
+          "id_konser": {
+            "type": "integer",
+            "example": 1
+          }
+        }
+      },
+      "TiketDenganKonser": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Tiket"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "Konser": {
+                "$ref": "#/components/schemas/Konser"
+              }
+            }
+          }
+        ]
+      },
+      "KonserDenganTiket": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Konser"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "Tikets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Tiket"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PemesananDasar": {
+        "type": "object",
+        "properties": {
+          "id_pemesanan": {
+            "type": "integer",
+            "example": 1
+          },
+          "tgl_pesan": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status_pemesanan": {
+            "type": "string",
+            "enum": [
+              "menunggu",
+              "dikonfirmasi",
+              "dibatalkan"
+            ],
+            "example": "menunggu"
+          },
+          "total_harga": {
+            "type": "string",
+            "description": "Nilai desimal (PostgreSQL mengirimkannya sebagai teks).",
+            "example": "500000.00"
+          },
+          "id_pengguna": {
+            "type": "integer",
+            "example": 1
+          }
+        }
+      },
+      "Pembayaran": {
+        "type": "object",
+        "properties": {
+          "id_pembayaran": {
+            "type": "integer",
+            "example": 1
+          },
+          "tgl_pembayaran": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "metode_pembayaran": {
+            "type": "string",
+            "example": "Transfer Bank"
+          },
+          "status_pembayaran": {
+            "type": "string",
+            "enum": [
+              "menunggu",
+              "lunas",
+              "gagal"
+            ],
+            "example": "menunggu"
+          },
+          "id_pemesanan": {
+            "type": "integer",
+            "example": 1
+          }
+        }
+      },
+      "TiketDalamPemesanan": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Tiket"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "DetailPemesanan": {
+                "type": "object",
+                "properties": {
+                  "jumlah_tiket": {
+                    "type": "integer",
+                    "example": 2
+                  },
+                  "harga_satuan": {
+                    "type": "string",
+                    "description": "Nilai desimal (PostgreSQL mengirimkannya sebagai teks).",
+                    "example": "500000.00"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Pemesanan": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PemesananDasar"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "Pengguna": {
+                "$ref": "#/components/schemas/PenggunaRingkas"
+              },
+              "Tikets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TiketDalamPemesanan"
+                }
+              },
+              "Pembayaran": {
+                "nullable": true,
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Pembayaran"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "PemesananDibuat": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PemesananDasar"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "detail_tiket": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id_tiket": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "jumlah_tiket": {
+                      "type": "integer",
+                      "example": 2
+                    },
+                    "harga_satuan": {
+                      "type": "number",
+                      "example": 500000
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PembayaranLengkap": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Pembayaran"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "Pemesanan": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PemesananDasar"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "Pengguna": {
+                        "$ref": "#/components/schemas/PenggunaRingkas"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/register": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Registrasi akun Pembeli",
+        "description": "Membuat akun baru. Role selalu `pembeli`; field `role` yang dikirim diabaikan. Password minimal 8 karakter dan maksimal 72 byte.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "nama_pengguna",
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "nama_pengguna": {
+                    "type": "string",
+                    "example": "Budi Santoso"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "budi@mail.com"
+                  },
+                  "no_hp": {
+                    "type": "string",
+                    "example": "081234567890"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "example": "rahasia123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registrasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pengguna"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak lengkap atau tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email sudah terdaftar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Login",
+        "description": "Mengembalikan `accessToken` (dipakai di tombol **Authorize**) dan `refreshToken`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "budi@mail.com"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "example": "rahasia123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "refreshToken": {
+                          "type": "string"
+                        },
+                        "pengguna": {
+                          "$ref": "#/components/schemas/PenggunaLogin"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Email dan password wajib diisi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Email atau password salah.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/refresh-token": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Perbarui access token",
+        "description": "Menukar refresh token yang masih berlaku dengan access token baru.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refreshToken"
+                ],
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Access token berhasil diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refresh token wajib diisi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refresh token tidak valid, sudah dicabut, atau kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Logout",
+        "description": "Mencabut refresh token milik pengguna yang sedang login.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refreshToken"
+                ],
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Logout berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refresh token wajib diisi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Refresh token tidak ditemukan atau sudah dicabut.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pengguna": {
+      "get": {
+        "tags": [
+          "Pengguna"
+        ],
+        "summary": "Lihat dan cari pengguna (Admin)",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Cari berdasarkan nama atau email.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar pengguna.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Pengguna"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pengguna"
+        ],
+        "summary": "Tambah pengguna (Admin)",
+        "description": "Admin dapat menentukan role `admin` atau `pembeli` (default `pembeli`).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nama_pengguna": {
+                    "type": "string",
+                    "example": "Budi Santoso"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "budi@mail.com"
+                  },
+                  "no_hp": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "081234567890"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "example": "rahasia123"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "pembeli"
+                    ],
+                    "example": "pembeli"
+                  }
+                },
+                "required": [
+                  "nama_pengguna",
+                  "email",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pengguna berhasil ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pengguna"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email sudah terdaftar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pengguna/{id}": {
+      "get": {
+        "tags": [
+          "Pengguna"
+        ],
+        "summary": "Detail pengguna (Admin)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data pengguna.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pengguna"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pengguna tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Pengguna"
+        ],
+        "summary": "Ubah pengguna (Admin)",
+        "description": "Hanya field yang dikirim yang diubah. Mengganti password mencabut semua refresh token pengguna itu.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nama_pengguna": {
+                    "type": "string",
+                    "example": "Budi Santoso"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "budi@mail.com"
+                  },
+                  "no_hp": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "081234567890"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "example": "rahasia123"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "pembeli"
+                    ],
+                    "example": "pembeli"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Data pengguna diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pengguna"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pengguna tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email sudah digunakan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Pengguna"
+        ],
+        "summary": "Hapus pengguna (Admin)",
+        "description": "Tidak bisa menghapus akun sendiri atau pengguna yang masih memiliki pemesanan.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pengguna berhasil dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid atau mencoba menghapus akun sendiri.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pengguna tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pengguna masih memiliki pemesanan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/konser": {
+      "get": {
+        "tags": [
+          "Konser"
+        ],
+        "summary": "Lihat dan cari konser",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Cari berdasarkan nama konser atau lokasi.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar konser (urut tanggal).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Konser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Konser"
+        ],
+        "summary": "Tambah konser (Admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nama_konser": {
+                    "type": "string",
+                    "example": "Festival Nusantara"
+                  },
+                  "tgl_konser": {
+                    "type": "string",
+                    "description": "Format YYYY-MM-DD atau ISO 8601.",
+                    "example": "2027-05-20"
+                  },
+                  "lokasi": {
+                    "type": "string",
+                    "example": "Jakarta"
+                  }
+                },
+                "required": [
+                  "nama_konser",
+                  "tgl_konser",
+                  "lokasi"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Konser berhasil ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Konser"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data konser tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/konser/{id}": {
+      "get": {
+        "tags": [
+          "Konser"
+        ],
+        "summary": "Detail konser beserta tiketnya",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data konser.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/KonserDenganTiket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Konser tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Konser"
+        ],
+        "summary": "Ubah konser (Admin)",
+        "description": "Hanya field yang dikirim yang diubah.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nama_konser": {
+                    "type": "string",
+                    "example": "Festival Nusantara"
+                  },
+                  "tgl_konser": {
+                    "type": "string",
+                    "description": "Format YYYY-MM-DD atau ISO 8601.",
+                    "example": "2027-05-20"
+                  },
+                  "lokasi": {
+                    "type": "string",
+                    "example": "Jakarta"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Konser diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Konser"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Konser tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Konser"
+        ],
+        "summary": "Hapus konser (Admin)",
+        "description": "Konser yang masih memiliki tiket tidak dapat dihapus.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Konser berhasil dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Konser tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konser masih memiliki tiket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/tiket": {
+      "get": {
+        "tags": [
+          "Tiket"
+        ],
+        "summary": "Lihat dan cari tiket",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Cari berdasarkan jenis tiket atau nama konser.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar tiket beserta konsernya.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TiketDenganKonser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Tiket"
+        ],
+        "summary": "Tambah tiket (Admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jenis_tiket": {
+                    "type": "string",
+                    "example": "VIP"
+                  },
+                  "harga": {
+                    "type": "number",
+                    "example": 500000,
+                    "description": "Lebih dari 0, maksimal 2 angka desimal."
+                  },
+                  "stok": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 100
+                  },
+                  "id_konser": {
+                    "type": "integer",
+                    "example": 1
+                  }
+                },
+                "required": [
+                  "jenis_tiket",
+                  "harga",
+                  "stok",
+                  "id_konser"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tiket berhasil ditambahkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Tiket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tiket tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Konser tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/tiket/{id}": {
+      "get": {
+        "tags": [
+          "Tiket"
+        ],
+        "summary": "Detail tiket",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data tiket.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TiketDenganKonser"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tiket tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Tiket"
+        ],
+        "summary": "Ubah tiket (Admin)",
+        "description": "Hanya field yang dikirim yang diubah. Perubahan harga tidak memengaruhi pemesanan lama (harga satuan tersimpan saat transaksi).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jenis_tiket": {
+                    "type": "string",
+                    "example": "VIP"
+                  },
+                  "harga": {
+                    "type": "number",
+                    "example": 500000,
+                    "description": "Lebih dari 0, maksimal 2 angka desimal."
+                  },
+                  "stok": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 100
+                  },
+                  "id_konser": {
+                    "type": "integer",
+                    "example": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tiket diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Tiket"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tiket atau konser tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Tiket"
+        ],
+        "summary": "Hapus tiket (Admin)",
+        "description": "Tiket yang sudah dipakai dalam pemesanan tidak dapat dihapus.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tiket berhasil dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tiket tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Tiket sudah digunakan dalam pemesanan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pemesanan": {
+      "get": {
+        "tags": [
+          "Pemesanan"
+        ],
+        "summary": "Lihat dan cari pemesanan",
+        "description": "Admin melihat semua pemesanan; Pembeli hanya miliknya sendiri.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Cari berdasarkan status, nama atau email pemesan, atau jenis tiket.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar pemesanan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Pemesanan"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pemesanan"
+        ],
+        "summary": "Buat pemesanan (Pembeli)",
+        "description": "Stok tiket berkurang otomatis, harga satuan disimpan saat transaksi, dan total harga dihitung server. Tiket yang sama dalam satu pemesanan digabung.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "detail_tiket"
+                ],
+                "properties": {
+                  "detail_tiket": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id_tiket",
+                        "jumlah_tiket"
+                      ],
+                      "properties": {
+                        "id_tiket": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "jumlah_tiket": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "example": 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pemesanan berhasil dibuat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PemesananDibuat"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Detail tiket tidak valid atau stok tidak mencukupi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Pembeli yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tiket tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pemesanan/{id}": {
+      "get": {
+        "tags": [
+          "Pemesanan"
+        ],
+        "summary": "Detail pemesanan",
+        "description": "Pembeli hanya dapat melihat pemesanan miliknya.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data pemesanan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pemesanan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Pemesanan bukan milik pengguna ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pemesanan tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Pemesanan"
+        ],
+        "summary": "Hapus pemesanan (Admin)",
+        "description": "Pemesanan yang sudah dikonfirmasi atau punya pembayaran lunas tidak dapat dihapus. Detail dan pembayarannya ikut terhapus; stok dikembalikan jika pemesanan masih berstatus menunggu.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pemesanan berhasil dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pemesanan tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pemesanan sudah dikonfirmasi atau pembayarannya lunas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pemesanan/{id}/batal": {
+      "put": {
+        "tags": [
+          "Pemesanan"
+        ],
+        "summary": "Batalkan pemesanan (Pembeli)",
+        "description": "Hanya untuk pemesanan milik sendiri yang masih berstatus `menunggu`. Stok dikembalikan.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pemesanan berhasil dibatalkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PemesananDasar"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemesanan milik pengguna ini, atau bukan role Pembeli.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pemesanan tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pemesanan tidak dapat dibatalkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pemesanan/{id}/status": {
+      "put": {
+        "tags": [
+          "Pemesanan"
+        ],
+        "summary": "Ubah status pemesanan (Admin)",
+        "description": "Admin hanya dapat membatalkan (`dibatalkan`). Status `dikonfirmasi` diubah otomatis lewat konfirmasi pembayaran.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status_pemesanan"
+                ],
+                "properties": {
+                  "status_pemesanan": {
+                    "type": "string",
+                    "enum": [
+                      "dibatalkan"
+                    ],
+                    "example": "dibatalkan"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pemesanan berhasil dibatalkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PemesananDasar"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID atau status tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pemesanan tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pemesanan tidak dapat dibatalkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pembayaran": {
+      "get": {
+        "tags": [
+          "Pembayaran"
+        ],
+        "summary": "Lihat dan cari pembayaran",
+        "description": "Admin melihat semua pembayaran; Pembeli hanya miliknya sendiri.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Cari berdasarkan metode atau status pembayaran.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar pembayaran.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PembayaranLengkap"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pembayaran"
+        ],
+        "summary": "Buat pembayaran (Pembeli)",
+        "description": "Untuk pemesanan milik sendiri berstatus `menunggu`. Pembayaran yang sebelumnya `gagal` diajukan kembali (status 200).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id_pemesanan",
+                  "metode_pembayaran"
+                ],
+                "properties": {
+                  "id_pemesanan": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "metode_pembayaran": {
+                    "type": "string",
+                    "example": "Transfer Bank"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pembayaran dibuat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pembayaran"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Pembayaran gagal diajukan kembali.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pembayaran"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Data tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Pemesanan bukan milik pengguna ini, atau bukan role Pembeli.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pemesanan tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pemesanan tidak dapat dibayar atau sudah punya pembayaran aktif.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pembayaran/{id}": {
+      "get": {
+        "tags": [
+          "Pembayaran"
+        ],
+        "summary": "Detail pembayaran",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data pembayaran.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PembayaranLengkap"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Pembayaran bukan milik pengguna ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pembayaran tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Pembayaran"
+        ],
+        "summary": "Hapus pembayaran (Admin)",
+        "description": "Pembayaran yang sudah lunas atau pemesanannya sudah dikonfirmasi tidak dapat dihapus.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pembayaran berhasil dihapus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pembayaran tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pembayaran sudah lunas atau dikonfirmasi.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/pembayaran/{id}/konfirmasi": {
+      "put": {
+        "tags": [
+          "Pembayaran"
+        ],
+        "summary": "Konfirmasi pembayaran (Admin)",
+        "description": "Status `lunas` otomatis mengubah pemesanan menjadi `dikonfirmasi`. Status `gagal` membuat pembeli dapat mengajukan ulang.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status_pembayaran"
+                ],
+                "properties": {
+                  "status_pembayaran": {
+                    "type": "string",
+                    "enum": [
+                      "lunas",
+                      "gagal"
+                    ],
+                    "example": "lunas"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status pembayaran diperbarui.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Pembayaran"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID atau status tidak valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token tidak ditemukan, tidak valid, atau sudah kedaluwarsa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Hanya Admin yang boleh mengakses endpoint ini.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pembayaran atau pemesanan tidak ditemukan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Transaksi sudah diproses atau dibatalkan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Cek server",
+        "description": "Endpoint publik untuk memastikan API berjalan.",
+        "responses": {
+          "200": {
+            "description": "Server berjalan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "API TiketKonser berjalan."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Kesalahan pada server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pesan"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  }
+}
