@@ -2,8 +2,8 @@
 
 REST API backend untuk pemesanan tiket konser dengan autentikasi JWT dan pembatasan akses berdasarkan role (Pembeli dan Admin).
 
-- Aplikasi online: [LINK VERCEL]
-- Dokumentasi Swagger: [LINK VERCEL]/api-docs
+- Link Vercel: https://0217-sistem-pemesanan-tiket-konser.vercel.app
+- Dokumentasi Swagger: https://0217-sistem-pemesanan-tiket-konser.vercel.app/api-docs
 - ERD dan Use Case Diagram: https://docs.google.com/document/d/1QScPipGZ6i1mYgFfM7_zGMp0b46UE8DLwSLYxuFM734/edit?usp=sharing
 
 ## Fitur
