@@ -4,6 +4,7 @@ REST API backend untuk pemesanan tiket konser dengan autentikasi JWT dan pembata
 
 - Link Vercel: https://0217-sistem-pemesanan-tiket-konser.vercel.app
 - Dokumentasi Swagger: https://0217-sistem-pemesanan-tiket-konser.vercel.app/api-docs
+- Cek server: https://0217-sistem-pemesanan-tiket-konser.vercel.app/api/health
 - ERD dan Use Case Diagram: https://docs.google.com/document/d/1QScPipGZ6i1mYgFfM7_zGMp0b46UE8DLwSLYxuFM734/edit?usp=sharing
 
 ## Fitur
@@ -42,12 +43,13 @@ Semua endpoint berada di bawah `/api`. Lakukan `POST /login`, lalu kirim `access
 
 > Catatan: pengerjaan diunggah ke GitHub secara bertahap mulai 21 Desember 2026.
 
-### Minggu 2 (21 Desember 2026 - 27 Desember 2026) - sedang berjalan
+### Minggu 2 (21 Desember 2026 - 27 Desember 2026)
 
 - **Autentikasi dan Otorisasi:** register, login, JWT access token, refresh token, dan logout dengan bcrypt, serta middleware verifikasi token dan pembatasan role.
 - **Fitur Utama:** CRUDS pengguna, konser, tiket, pemesanan, dan pembayaran, termasuk validasi input, penanganan error, dan pencegahan penghapusan data yang masih terkait.
 - **Dokumentasi:** Swagger UI dan `openapi.json` untuk seluruh endpoint.
-- **Rencana:** pengujian seluruh endpoint lewat Swagger UI di lokal, pembuatan database Supabase, deployment ke Vercel, dan pengujian Swagger UI secara online.
+- **Pengujian:** pengujian alur utama (register, login, pemesanan, pembayaran, konfirmasi), pencarian, dan penolakan akses lewat Swagger UI.
+- **Deployment:** database di Supabase dan aplikasi di Vercel, dengan Swagger UI dapat diakses online.
 
 ### Minggu 3 (28 Desember 2026 - 29 Desember 2026) - rencana
 
